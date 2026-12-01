@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:  # ADDED: Enables manual execution
 
 jobs:
   threat-intel-check:
@@ -48,7 +49,7 @@ jobs:
         trivy fs .
 
     # ===============================
-    # 🛡️ Threat Intelligence Scan
+    # 🛡 Threat Intelligence Scan
     # ===============================
     - name: Run Threat Intelligence Scan
       run: |
