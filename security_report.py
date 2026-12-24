@@ -188,6 +188,7 @@ def evaluate_trivy_scan(
             "status": STATUS_INCOMPLETE,
             "blocking_severities": sorted(blocking_set),
             "targets_scanned": 0,
+            "packages_scanned": 0,
             "total_vulnerabilities": 0,
             "blocking_findings_count": 0,
             "findings": [],
@@ -205,6 +206,7 @@ def evaluate_trivy_scan(
             "status": STATUS_INCOMPLETE,
             "blocking_severities": sorted(blocking_set),
             "targets_scanned": 0,
+            "packages_scanned": 0,
             "total_vulnerabilities": 0,
             "blocking_findings_count": 0,
             "findings": [],
@@ -214,11 +216,15 @@ def evaluate_trivy_scan(
 
     findings: list[dict[str, Any]] = []
     total_vulns = 0
+    packages_scanned = 0
 
     for target_entry in results:
         if not isinstance(target_entry, dict):
             continue
         target = str(target_entry.get("Target", "unknown"))
+        pkgs = target_entry.get("Packages")
+        if isinstance(pkgs, list):
+            packages_scanned += len(pkgs)
 
         for vuln in target_entry.get("Vulnerabilities") or []:
             if not isinstance(vuln, dict):
@@ -278,6 +284,20 @@ def evaluate_trivy_scan(
             f"Trivy exited with policy-violation code {vuln_exit_code}, "
             "but no matching entries were extracted from the JSON report."
         )
+    elif len(results) == 0:
+        # Never report SAFE if Trivy did not scan any relevant targets.
+        status = STATUS_INCOMPLETE
+        errors.append(
+            "Trivy reported zero scanned targets; verify dependency files use "
+            "exact version pins (e.g., ==) and intended scan paths are included."
+        )
+    elif packages_scanned == 0:
+        # Never report SAFE for our dependency scan if zero packages were discovered.
+        status = STATUS_INCOMPLETE
+        errors.append(
+            "Trivy reported zero discovered packages; ensure dependency manifests "
+            "use exact version pins (e.g., ==) and --list-all-pkgs is enabled."
+        )
     else:
         status = STATUS_SAFE
 
@@ -286,6 +306,7 @@ def evaluate_trivy_scan(
         "status": status,
         "blocking_severities": sorted(blocking_set),
         "targets_scanned": len(results),
+        "packages_scanned": packages_scanned,
         "total_vulnerabilities": total_vulns,
         "blocking_findings_count": len(findings),
         "findings": findings,
@@ -371,6 +392,7 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         else:
             details = (
                 f"Targets: {scanner['targets_scanned']}, "
+                f"Packages: {scanner.get('packages_scanned', 0)}, "
                 f"Policy: {','.join(scanner['blocking_severities'])}"
             )
         lines.append(

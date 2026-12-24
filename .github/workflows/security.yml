@@ -83,6 +83,7 @@ jobs:
           fi
           trivy fs \
             --scanners vuln,misconfig \
+            --list-all-pkgs \
             --severity HIGH,CRITICAL \
             --exit-code 42 \
             --skip-dirs .git,reports,tests \

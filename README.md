@@ -89,9 +89,8 @@ threat-intel-ci-cd/
 │   ├── test_secret_scan.py           # Secret detection & false-positive tests
 │   └── test_security_report.py       # Report statuses & gate decision tests
 ├── .gitignore                        # Excludes caches, venvs, reports, and .env files
-├── demo_leak.py                      # Synthetic secret leak file for demonstration
-├── malicious_iocs.txt                # Maintained local IOC list (# comments supported)
-├── requirements.txt                  # Python runtime dependencies
+├── malicious_iocs.txt                # Maintained local IOC list (# comments supported; clean by default)
+├── requirements.txt                  # Exact-pinned Python runtime dependencies
 ├── secret_scan.py                    # Regex-based secret leak detector
 ├── security_report.py                # Consolidated dynamic report & gate evaluator
 └── README.md                         # Project documentation
@@ -140,7 +139,7 @@ Safety and accuracy controls:
 - **Redaction:** Matched secret values are never printed or saved (recorded as `[REDACTED]`).
 - **Self-exclusion:** The root `secret_scan.py` file is excluded so its own regex rules are not flagged.
 - **False-positive filtering:** Assignment rules require quoted string literals (so `os.getenv("OTX_API_KEY")` is not flagged) and filter obvious placeholders such as `<your-api-key>`, `${SECRET}`, or `YOUR_API_KEY`.
-- **Intentional demonstration file:** `demo_leak.py` contains synthetic hardcoded credentials (`sk_live_...` and a demo password) to demonstrate the security gate blocking a push. Do not exclude `demo_leak.py` when testing enforcement; remove or move it when demonstrating a clean `SAFE` repository state.
+- **Clean repository state:** No hardcoded credentials are kept in the active repository (`demo_leak.py` was removed after demonstrating the `THREATS DETECTED` blocking gate).
 
 ## 10. Trivy Vulnerability Scanning
 
@@ -149,6 +148,7 @@ Trivy performs **vulnerability and misconfiguration scanning** (it is separate f
 ```bash
 trivy fs \
   --scanners vuln,misconfig \
+  --list-all-pkgs \
   --severity HIGH,CRITICAL \
   --exit-code 42 \
   --skip-dirs .git,reports,tests \
@@ -159,6 +159,7 @@ trivy fs \
 
 - **Installation:** Uses the official maintained `aquasecurity/setup-trivy@v0.3.1` GitHub Action pinned to Trivy `v0.77.0` (replacing deprecated `apt-key add -`).
 - **Policy:** `HIGH` and `CRITICAL` findings block the build.
+- **Target verification:** `requirements.txt` uses an exact version pin (`==`) and `--list-all-pkgs` is passed so Trivy records scanned targets and packages even when zero vulnerabilities are found. `security_report.py` treats both `targets_scanned == 0` and `packages_scanned == 0` as `SCAN INCOMPLETE / ERROR` rather than `SAFE`.
 - **Distinguishing findings from errors:** Passing `--exit-code 42` ensures exit code `0` means clean, `42` means policy-violating findings were detected, and any other exit code (e.g., `1`, `2`, `127`) indicates a scanner execution failure (`SCAN INCOMPLETE / ERROR`).
 
 ## 11. GitHub Actions Workflow
@@ -230,7 +231,7 @@ Run the scanners and generate the consolidated report:
 ```bash
 python threat_intel/threat_check.py --root . --ioc-file malicious_iocs.txt --output reports/threat_intel_results.json
 python secret_scan.py --root . --output reports/secret_scan_results.json
-trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 42 --skip-dirs .git,reports,tests --format json --output reports/trivy_results.json .
+trivy fs --scanners vuln,misconfig --list-all-pkgs --severity HIGH,CRITICAL --exit-code 42 --skip-dirs .git,reports,tests --format json --output reports/trivy_results.json .
 python security_report.py \
   --threat-json reports/threat_intel_results.json \
   --secret-json reports/secret_scan_results.json \
@@ -334,7 +335,7 @@ python -m unittest discover -s tests -v
 ### Current Limitations
 - Regex-based secret scanning can miss heavily obfuscated secrets or produce edge-case false positives compared to entropy-plus-AST analyzers.
 - AlienVault OTX free-tier APIs enforce rate limits and do not provide instant indexing for newly created infrastructure.
-- `malicious_iocs.txt` currently includes `8.8.8.8` (a public DNS resolver) from the initial repository setup; in production, review and curate IOC lists carefully to avoid benign-infrastructure noise.
+- In the SAFE demonstration state, `malicious_iocs.txt` contains no active malicious indicators; add verified IOCs (IPv4, domain, or hash) when actively monitoring custom indicators alongside AlienVault OTX.
 - The historical Git commit before the key-removal commit contained an old AlienVault OTX API key; history was preserved intentionally rather than force-pushed, so the old key must be revoked in AlienVault OTX (and history cleaned separately if required).
 
 ### Future Improvements

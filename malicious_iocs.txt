@@ -1,3 +1,4 @@
-8.8.8.8
-malicious-domain.com
-bad-domain.com
+# Clean IOC feed for the SAFE demonstration.
+# Add verified indicators (one IPv4 address, domain, or MD5/SHA-1/SHA-256 hash
+# per line) to enable local IOC matching and external AlienVault OTX checks.
+# Lines starting with "#" and blank lines are ignored.

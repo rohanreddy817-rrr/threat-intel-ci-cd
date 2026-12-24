@@ -52,6 +52,9 @@ class TestSecurityReport(unittest.TestCase):
                     "Results": [
                         {
                             "Target": "requirements.txt",
+                            "Packages": [
+                                {"Name": "example", "Version": "1.0.0"}
+                            ],
                             "Vulnerabilities": [
                                 {
                                     "VulnerabilityID": "CVE-2025-0001",
@@ -79,6 +82,8 @@ class TestSecurityReport(unittest.TestCase):
             self.assertEqual(code, security_report.EXIT_SAFE)
             self.assertEqual(report["overall_status"], security_report.STATUS_SAFE)
             self.assertIn("SAFE", markdown)
+            self.assertEqual(report["scanners"]["trivy"]["targets_scanned"], 1)
+            self.assertEqual(report["scanners"]["trivy"]["packages_scanned"], 1)
             self.assertEqual(report["summary"]["total_findings"], 0)
 
     def test_confirmed_threats_return_exit_1(self) -> None:
@@ -245,6 +250,110 @@ class TestSecurityReport(unittest.TestCase):
 
             self.assertEqual(code, security_report.EXIT_INCOMPLETE)
             self.assertEqual(report["overall_status"], security_report.STATUS_INCOMPLETE)
+
+    def test_trivy_zero_targets_with_exit_0_is_incomplete(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            threat_path = base / "threat.json"
+            secret_path = base / "secret.json"
+            trivy_path = base / "trivy.json"
+
+            self._write_json(
+                threat_path,
+                {
+                    "status": "SAFE",
+                    "incomplete": False,
+                    "files_scanned": 1,
+                    "ioc_entries_loaded": 0,
+                    "indicators_checked": 0,
+                    "indicators_queued": 0,
+                    "otx_configured": True,
+                    "findings": [],
+                    "errors": [],
+                },
+            )
+            self._write_json(
+                secret_path,
+                {
+                    "status": "SAFE",
+                    "incomplete": False,
+                    "files_scanned": 1,
+                    "findings": [],
+                    "errors": [],
+                },
+            )
+            self._write_json(trivy_path, {"Results": []})
+
+            report, markdown, code = security_report.generate_security_report(
+                threat_intel_path=threat_path,
+                secret_scan_path=secret_path,
+                trivy_path=trivy_path,
+                threat_exit_code=0,
+                secret_exit_code=0,
+                trivy_exit_code=0,
+            )
+
+            self.assertEqual(code, security_report.EXIT_INCOMPLETE)
+            self.assertEqual(report["overall_status"], security_report.STATUS_INCOMPLETE)
+            self.assertIn("zero scanned targets", markdown)
+
+    def test_trivy_zero_packages_with_exit_0_is_incomplete(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            threat_path = base / "threat.json"
+            secret_path = base / "secret.json"
+            trivy_path = base / "trivy.json"
+
+            self._write_json(
+                threat_path,
+                {
+                    "status": "SAFE",
+                    "incomplete": False,
+                    "files_scanned": 1,
+                    "ioc_entries_loaded": 0,
+                    "indicators_checked": 0,
+                    "indicators_queued": 0,
+                    "otx_configured": True,
+                    "findings": [],
+                    "errors": [],
+                },
+            )
+            self._write_json(
+                secret_path,
+                {
+                    "status": "SAFE",
+                    "incomplete": False,
+                    "files_scanned": 1,
+                    "findings": [],
+                    "errors": [],
+                },
+            )
+            self._write_json(
+                trivy_path,
+                {
+                    "Results": [
+                        {
+                            "Target": "requirements.txt",
+                            "Packages": [],
+                        }
+                    ]
+                },
+            )
+
+            report, markdown, code = security_report.generate_security_report(
+                threat_intel_path=threat_path,
+                secret_scan_path=secret_path,
+                trivy_path=trivy_path,
+                threat_exit_code=0,
+                secret_exit_code=0,
+                trivy_exit_code=0,
+            )
+
+            self.assertEqual(code, security_report.EXIT_INCOMPLETE)
+            self.assertEqual(report["overall_status"], security_report.STATUS_INCOMPLETE)
+            self.assertEqual(report["scanners"]["trivy"]["targets_scanned"], 1)
+            self.assertEqual(report["scanners"]["trivy"]["packages_scanned"], 0)
+            self.assertIn("zero discovered packages", markdown)
 
 
 if __name__ == "__main__":
