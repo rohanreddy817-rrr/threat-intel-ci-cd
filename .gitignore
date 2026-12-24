@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environment / local secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Generated scan artifacts and logs
+reports/
+scan_log.txt
+security_report.txt
+security_report.md
+security_report.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
